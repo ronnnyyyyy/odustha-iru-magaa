@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: odustha-iru-maga
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
