@@ -2,8 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Open Road</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="description" content="Odustha Iru Maga is a 3D open-road driving game. Explore, switch vehicles and enjoy the drive.">
+<meta name="theme-color" content="#000000">
+<title>Odustha Iru Maga — 3D Driving Game</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#000;
   font-family:"Space Mono",ui-monospace,Menlo,Consolas,monospace;color:rgba(255,255,255,.92)}
@@ -38,6 +40,38 @@ kbd{display:flex;align-items:center;justify-content:center;width:62px;height:62p
 #map.on{display:block}
 @media(max-width:700px){#map{width:200px;height:200px}}
 
+
+#touchControls{display:none}
+@media (max-width:900px), (pointer:coarse){
+  body{overscroll-behavior:none;touch-action:pan-x pan-y}
+  #touchControls{display:block;position:fixed;inset:0;z-index:20;pointer-events:none;user-select:none;-webkit-user-select:none}
+  #touchControls button{pointer-events:auto;touch-action:none; -webkit-tap-highlight-color:transparent;
+    border:1px solid rgba(255,255,255,.45);background:rgba(12,16,22,.48);color:#fff;
+    border-radius:14px;font:700 18px ui-monospace,monospace;min-width:56px;min-height:54px;
+    box-shadow:0 2px 10px rgba(0,0,0,.25);backdrop-filter:blur(5px)}
+  #touchControls button:active,#touchControls button.pressed{background:rgba(255,255,255,.32);transform:scale(.96)}
+  .touch-steer{position:absolute;left:14px;bottom:112px;display:flex;gap:10px}
+  .touch-actions{position:absolute;right:14px;bottom:108px;display:grid;grid-template-columns:64px 64px;gap:8px}
+  .touch-actions button{min-height:64px}
+  .touch-actions small{display:block;font-size:9px;letter-spacing:.08em}
+  .touch-actions .accelerate{grid-column:2;grid-row:1;background:rgba(30,120,65,.62)}
+  .touch-actions .brake{grid-column:2;grid-row:2;background:rgba(150,55,45,.62)}
+  .touch-actions .handbrake{grid-column:1;grid-row:2;font-size:12px}
+  .touch-utility{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);display:flex;gap:6px}
+  .touch-utility button{font-size:10px;min-width:58px;min-height:34px;border-radius:9px}
+  #hud{bottom:12px;height:66px}
+  #menu{bottom:auto;top:0;height:42px;gap:4px;justify-content:flex-start;padding:0 5px;max-width:100%;overflow-x:auto}
+  #menu button{font-size:8px;padding:8px 5px;white-space:nowrap}
+  #fines{top:48px;right:9px;font-size:11px}
+  #map{top:45px;right:8px;width:clamp(110px,28vw,180px);height:clamp(110px,28vw,180px)}
+}
+@media (max-height:500px) and (pointer:coarse){
+  .touch-steer{bottom:72px}
+  .touch-actions{bottom:68px}
+  .touch-utility{bottom:10px}
+  #hud{display:none}
+}
+
 </style>
 </head>
 <body>
@@ -63,6 +97,24 @@ kbd{display:flex;align-items:center;justify-content:center;width:62px;height:62p
   <button id="bMap"></button>
   <button id="bAuto"></button>
 </nav>
+
+<div id="touchControls" aria-label="Mobile driving controls">
+  <div class="touch-steer">
+    <button type="button" data-drive-key="KeyA" aria-label="Steer left">◀</button>
+    <button type="button" data-drive-key="KeyD" aria-label="Steer right">▶</button>
+  </div>
+  <div class="touch-actions">
+    <button type="button" data-drive-key="KeyW" class="accelerate">▲<small>GAS</small></button>
+    <button type="button" data-drive-key="KeyS" class="brake">▼<small>BRAKE</small></button>
+    <button type="button" data-drive-key="Space" class="handbrake">HB</button>
+  </div>
+  <div class="touch-utility">
+    <button type="button" data-drive-action="horn">HORN</button>
+    <button type="button" data-drive-action="reset">ROAD</button>
+    <button type="button" data-drive-action="sound">SOUND</button>
+  </div>
+</div>
+
 <script>
 /**
  * @license
@@ -606,6 +658,43 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { K[e.code] = false; if (e.code === 'Space') e.preventDefault(); });
 addEventListener('blur', () => { for (const k in K) K[k] = false; });
+
+// Mobile touch controls feed the same input keys used by desktop controls.
+document.querySelectorAll('[data-drive-key]').forEach(button => {
+  const code = button.dataset.driveKey;
+  const press = event => {
+    event.preventDefault();
+    if (button.dataset.pressed === '1') return;
+    button.dataset.pressed = '1';
+    button.classList.add('pressed');
+    K[code] = true;
+    setAuto(false);
+    startAudio();
+    try { button.setPointerCapture(event.pointerId); } catch (_) {}
+  };
+  const release = event => {
+    event.preventDefault();
+    button.dataset.pressed = '0';
+    button.classList.remove('pressed');
+    K[code] = false;
+  };
+  button.addEventListener('pointerdown', press);
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', release);
+  button.addEventListener('contextmenu', event => event.preventDefault());
+});
+document.querySelectorAll('[data-drive-action]').forEach(button => {
+  button.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    startAudio();
+    const action = button.dataset.driveAction;
+    if (action === 'horn') horn();
+    if (action === 'reset') resetRoad();
+    if (action === 'sound') sndOn = !sndOn;
+  });
+});
+
 function setAuto(v) { auto = v; $('bAuto').textContent = 'Q  Autodrive: ' + (v ? 'on' : 'off'); $('bAuto').classList.toggle('on', v); }
 $('bVeh').onclick = e => { setVeh(veh + 1); e.target.blur(); };
 $('bAtm').onclick = e => { setAtm(atm + 1); e.target.blur(); };
