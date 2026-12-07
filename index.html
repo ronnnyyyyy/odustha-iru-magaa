@@ -72,6 +72,7 @@ kbd{display:flex;align-items:center;justify-content:center;width:62px;height:62p
   #hud{display:none}
 }
 
+#credit{position:fixed;right:10px;bottom:6px;font-size:10px;opacity:.65;letter-spacing:.08em;pointer-events:none;text-shadow:0 1px 4px #000;z-index:30}
 </style>
 </head>
 <body>
@@ -82,12 +83,13 @@ kbd{display:flex;align-items:center;justify-content:center;width:62px;height:62p
 </div>
 <div id="fines">Fines paid ₹<b id="finesV">0</b></div>
 <div id="toast"></div>
+<div id="credit">by Rony</div>
 <canvas id="map" width="300" height="300"></canvas>
 <div id="prompt"><kbd>R</kbd><span>Return to the road</span></div>
 <div id="help">
   <b>W / ↑</b> gas &nbsp; <b>S / ↓</b> brake &amp; reverse &nbsp; <b>A D / ← →</b> steer &nbsp; <b>Space</b> handbrake<br>
   <b>V</b> vehicle &nbsp; <b>N</b> atmosphere &nbsp; <b>L</b> lights &nbsp; <b>C</b> camera &nbsp; <b>M</b> map<br>
-  <b>H</b> horn &nbsp; <b>R</b> return to road &nbsp; <b>Q</b> autodrive &nbsp; <b>X</b> sound
+  <b>H</b> horn &nbsp; <b>R</b> return to road &nbsp; <b>Q</b> autodrive &nbsp; <b>B</b> music &nbsp; <b>X</b> engine hum
 </div>
 <nav id="menu">
   <button id="bVeh"></button>
@@ -96,6 +98,7 @@ kbd{display:flex;align-items:center;justify-content:center;width:62px;height:62p
   <button id="bCam"></button>
   <button id="bMap"></button>
   <button id="bAuto"></button>
+  <button id="bMus"></button>
 </nav>
 
 <div id="touchControls" aria-label="Mobile driving controls">
@@ -177,7 +180,7 @@ function updateEnv() { if (envRT) envRT.dispose(); envRT = pmrem.fromScene(envSc
 /* lights */
 const hemi = new THREE.HemisphereLight(0xffffff, 0x2d3a20, .55); scene.add(hemi);
 const sunL = new THREE.DirectionalLight(0xfff2dc, 3);
-sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048);
+sunL.castShadow = true; sunL.shadow.mapSize.set(4096, 4096);
 Object.assign(sunL.shadow.camera, { left: -50, right: 50, top: 50, bottom: -50, near: 1, far: 400 });
 sunL.shadow.bias = -.0004; sunL.shadow.normalBias = .05;
 scene.add(sunL, sunL.target);
@@ -200,7 +203,7 @@ const roadTex = canvasTex(256, 512, (g, w, h) => {
   for (let y = 0; y < h; y += 8) if (Math.random() < .8 && (y < h * .3 || (y >= h * .5 && y < h * .8))) g.fillRect(w / 2 - 3, y, 6, 8);
   for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(20,20,22,${.25 + Math.random() * .3})`; g.fillRect(Math.random() * w * .8 + 10, Math.random() * h, 30 + Math.random() * 60, 12 + Math.random() * 30); }
   g.strokeStyle = 'rgba(10,10,10,.55)'; g.lineWidth = 1.5;
-  for (let i = 0; i < 18; i++) { g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += Math.random() * 24 - 12; y += Math.random() * 26; g.lineTo(x, y); } g.stroke(); }
+  for (let i = 0; i < 2; i++) { g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += Math.random() * 24 - 12; y += Math.random() * 26; g.lineTo(x, y); } g.stroke(); }
   for (let i = 0; i < 3500; i++) { g.fillStyle = `rgba(150,130,95,${Math.random() * .22})`; g.fillRect(Math.random() < .5 ? Math.random() * w * .18 : w - Math.random() * w * .18, Math.random() * h, 3, 3); }
 });
 const grassTex = canvasTex(256, 256, (g, w, h) => {
@@ -218,6 +221,9 @@ function windowTex(emissive) {
   });
 }
 
+function leafGeo(){const g=new THREE.IcosahedronGeometry(1,2),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),n=1+.18*Math.sin(x*5.1+y*3.7)*Math.cos(z*4.3+y*2.1)+.1*Math.sin(x*11+z*9);p.setXYZ(i,x*n,y*n*.85,z*n)}g.computeVertexNormals();return g}
+const cloudTex=canvasTex(128,128,(g,w,h)=>{const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h)});
+const clouds=[];for(let i=0;i<24;i++){const c=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,transparent:true,opacity:.55,depthWrite:false,fog:false})),a=hash(i,1)*6.28;c.position.set(Math.cos(a)*900,150+hash(i,2)*130,Math.sin(a)*900);c.scale.set(280+hash(i,3)*220,90+hash(i,4)*60,1);sky.add(c);clouds.push(c)}
 /* ============ terrain, road, trees, buildings (rebuilt around the player) ============ */
 const TN = 160, TC = 6, SN = 48; // terrain: 160 cells of 6 m = +-480 m, re-centred every 48 m
 const VN = (TN + 1) * (TN + 1);
@@ -229,7 +235,7 @@ tg.setIndex(tIdx);
 tg.setAttribute('position', new THREE.BufferAttribute(tp, 3));
 tg.setAttribute('uv', new THREE.BufferAttribute(tu, 2));
 tg.setAttribute('color', new THREE.BufferAttribute(tcl, 3));
-const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: grassTex, vertexColors: true, roughness: .96 }));
+const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: grassTex, bumpMap: grassTex, bumpScale: .8, vertexColors: true, roughness: .96 }));
 terrain.receiveShadow = true; terrain.frustumCulled = false; scene.add(terrain);
 
 const RS = 4, RN = 240, ROAD_W = 9;
@@ -241,7 +247,7 @@ rg.setIndex(rIdx);
 rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
 rg.setAttribute('uv', new THREE.BufferAttribute(ru, 2));
 rg.setAttribute('normal', new THREE.BufferAttribute(rn, 3));
-const road = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ map: roadTex, roughness: .82, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+const road = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ map: roadTex, bumpMap: roadTex, bumpScale: .8, roughness: .82, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
 road.receiveShadow = true; road.frustumCulled = false; scene.add(road);
 
 const DWc = 5, DX = [-12, -6, 0, 6, 12];
@@ -261,7 +267,7 @@ dust.receiveShadow = true; dust.frustumCulled = false; scene.add(dust);
 
 const MAXT = 1000, TCELL = 20;
 const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .3, 1, 8), new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: .95 }), MAXT);
-const crowns = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }), MAXT);
+const crowns = new THREE.InstancedMesh(leafGeo(), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .85 }), MAXT);
 [trunks, crowns].forEach(m => { m.castShadow = true; m.frustumCulled = false; scene.add(m); });
 let trees = [];
 
@@ -356,9 +362,9 @@ function rebuild(sx, sz) {
     const w = 12 + hash(ci, side * 9) * 10, d = 12 + hash(ci * 4, side * 3) * 10, h = 14 + Math.floor(hash(ci * 6, side * 2) * 4) * 9;
     const base = Math.min(groundH(x - w / 2, z - d / 2), groundH(x + w / 2, z - d / 2), groundH(x - w / 2, z + d / 2), groundH(x + w / 2, z + d / 2), groundH(x, z)) - 1;
     dummy.rotation.set(0, 0, 0); dummy.position.set(x, base + h / 2, z); dummy.scale.set(w, h, d); dummy.updateMatrix();
-    blds.setMatrixAt(bn, dummy.matrix); bList.push({ x, z, hw: w / 2, hd: d / 2 }); bn++;
+    blds.setMatrixAt(bn, dummy.matrix); tmpCol.setHSL(.07 + hash(ci, side) * .1, .15 + hash(side, ci) * .2, .62 + hash(ci * 3, side) * .25); blds.setColorAt(bn, tmpCol); bList.push({ x, z, hw: w / 2, hd: d / 2 }); bn++;
   }
-  blds.count = bn; blds.instanceMatrix.needsUpdate = true;
+  blds.count = bn; blds.instanceMatrix.needsUpdate = true; if (blds.instanceColor) blds.instanceColor.needsUpdate = true;
 
   // dusty verge hugging the road
   for (let k = 0; k <= RN; k++) {
@@ -371,7 +377,7 @@ function rebuild(sx, sz) {
   let hn = 0; holes = [];
   const h0 = Math.floor((sz - 420) / 26), h1 = Math.ceil((sz + 420) / 26);
   for (let cj = h0; cj <= h1; cj++) for (let q = 0; q < 3; q++) {
-    if (hash(cj * 1.7 + q * 9.1, 3.3) < .42 || hn >= MAXH) continue;
+    if (hash(cj * 1.7 + q * 9.1, 3.3) < .86 || hn >= MAXH) continue;
     const z = (cj + hash(cj, q + .5)) * 26, x = roadX(z) + (hash(cj + 4.4, q * 2.2) - .5) * 7.4, r = .45 + hash(cj * 2.2, q + 6) * .8;
     dummy.rotation.set(0, hash(cj, q) * 6, 0); dummy.position.set(x, roadY(z) + .07, z); dummy.scale.set(r * 1.25, 1, r); dummy.updateMatrix();
     phMesh.setMatrixAt(hn, dummy.matrix); phRim.setMatrixAt(hn, dummy.matrix); holes.push({ x, z, r }); hn++;
@@ -447,19 +453,22 @@ function buildCar(d, color, lm) {
   return g;
 }
 function buildHuman(c) {
-  const g = new THREE.Group();
-  const skin = new THREE.MeshStandardMaterial({ color: 0xd9a77f, roughness: .8 }), cl = new THREE.MeshStandardMaterial({ color: c, roughness: .8 }), pant = new THREE.MeshStandardMaterial({ color: 0x2b3a55, roughness: .9 });
-  box(.46, .6, .26, cl, 0, 1.2, 0, g);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 12), skin); head.position.y = 1.65; head.castShadow = true; g.add(head);
-  const limb = (s, y, w, h, mat, hy) => { const p = new THREE.Group(); p.position.set(s, y, 0); box(w, h, w, mat, 0, hy, 0, p); g.add(p); return p; };
-  g.userData.legs = [limb(-.11, .9, .17, .9, pant, -.45), limb(.11, .9, .17, .9, pant, -.45)];
-  g.userData.arms = [limb(-.3, 1.45, .11, .6, cl, -.3), limb(.3, 1.45, .11, .6, cl, -.3)];
-  return g;
+  const g = new THREE.Group(), R = a => a[Math.floor(Math.random() * a.length)];
+  const skin = new THREE.MeshStandardMaterial({ color: R([0xd9a77f, 0xb98560, 0x8d5a3b]), roughness: .65 }), cl = new THREE.MeshStandardMaterial({ color: c, roughness: .85 }),
+    pant = new THREE.MeshStandardMaterial({ color: R([0x2b3a55, 0x3b3b3b, 0x5a4a3a]), roughness: .9 }), hair = new THREE.MeshStandardMaterial({ color: 0x15110e, roughness: .9 }), shoe = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: .7 });
+  const cyl = (a, b, h, m, x, y, z, p) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(a, b, h, 12), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+  const sph = (r, m, x, y, z, sy, p) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m); o.position.set(x, y, z); o.scale.y = sy; o.castShadow = true; p.add(o); return o; };
+  cyl(.21, .17, .62, cl, 0, 1.2, 0, g); cyl(.05, .06, .1, skin, 0, 1.54, 0, g);
+  sph(.125, skin, 0, 1.69, 0, 1.12, g); const h = sph(.133, hair, 0, 1.72, -.015, 1.0, g); h.scale.z = 1.05;
+  const limb = (s, y, up, lo, upM, loM, ln) => { const p = new THREE.Group(); p.position.set(s, y, 0); cyl(up, up * .85, ln * .52, upM, 0, -ln * .26, 0, p); cyl(lo * .9, lo * .75, ln * .5, loM, 0, -ln * .76, 0, p); return p; };
+  const legs = [-.1, .1].map(x => { const p = limb(x, .9, .085, .065, pant, pant, .9); sph(.07, shoe, 0, -.93, .04, .6, p); g.add(p); return p; });
+  const arms = [-.27, .27].map(x => { const p = limb(x, 1.45, .055, .045, cl, skin, .6); sph(.05, cl, 0, .01, 0, 1, p); g.add(p); return p; });
+  g.userData.legs = legs; g.userData.arms = arms; return g;
 }
 function buildBus() {
   const g = new THREE.Group(), body = new THREE.MeshStandardMaterial({ color: 0xd8392b, roughness: .45, metalness: .2 });
-  box(2.5, 2.9, 11, body, 0, 1.95, 0, g); box(2.54, .95, 9.8, M.glass, 0, 2.6, -.3, g);
-  box(2.52, .3, 11.02, M.white, 0, 1.3, 0, g); box(2.2, 1.2, .05, M.glass, 0, 2.5, 5.52, g);
+  { const bm = new THREE.Mesh(ext([[-5.5, .5], [-5.5, 3.3], [5.3, 3.4], [5.5, 3.0], [5.5, .5]], 2.5), body); bm.castShadow = true; g.add(bm); } box(2.72, .95, 9.8, M.glass, 0, 2.6, -.3, g);
+  box(2.7, .3, 11.1, M.white, 0, 1.3, 0, g); box(2.2, 1.2, .05, M.glass, 0, 2.5, 5.62, g);
   g.userData = { spins: [], steers: [], r: .55 };
   for (const sx of [-1, 1]) for (const z of [3.6, -3.2]) { const w = makeWheel(.55, .3, 0xbbbbbb); w.piv.position.set(sx * 1.2, .55, z); g.add(w.piv); g.userData.spins.push(w.spin); }
   for (const s of [-1, 1]) { box(.4, .15, .1, trafficLights.hm, s * .9, .9, 5.52, g); box(.4, .15, .1, trafficLights.tm, s * .9, 1.0, -5.52, g); }
@@ -554,7 +563,7 @@ function buildCop(side) {
 const TR = [];
 {
   const cols = [0xb22222, 0x1f3a93, 0xe8e8e8, 0x222222, 0xd9b310, 0x2e7d32, 0x8a8a8a, 0x6a2a8a];
-  const types = ['car', 'car', 'car', 'car', 'car', 'car', 'auto', 'auto', 'auto', 'bus', 'bus', 'bike', 'bike', 'bike', 'truck', 'truck'];
+  const types = ['car', 'car', 'car', 'auto', 'bus', 'bike', 'truck', 'car'];
   types.sort(() => Math.random() - .5);
   const per = types.length / 2;
   types.forEach((t, i) => {
@@ -574,28 +583,28 @@ const PEDS = [];
   const shirts = [0xc0392b, 0x2980b9, 0x27ae60, 0xf1c40f, 0x8e44ad, 0xecf0f1, 0xe67e22];
   for (let i = 0; i < 18; i++) {
     const m = buildHuman(shirts[i % shirts.length]); scene.add(m);
-    const cross = i >= 12;
-    PEDS.push({ m, cross, side: i % 2 ? 1 : -1, off: cross ? (Math.random() * 12 - 6) : 6 + Math.random() * 1.5, dir: Math.random() < .5 ? 1 : -1, z: -420 + i * 46, ph: Math.random() * 6, wx: 0, wz: 0 });
+    const cross = i >= 4;
+    PEDS.push({ m, cross, side: i % 2 ? 1 : -1, off: cross ? (Math.random() * 12 - 6) : 6 + Math.random() * 1.5, dir: Math.random() < .5 ? 1 : -1, z: -420 + i * 140, ph: Math.random() * 6, wx: 0, wz: 0 });
   }
 }
 
 /* roadside life: vendors, cows, people sitting on the road, traffic police */
 const VEND = [], COWS = [], SIT = [], COPS = [];
-for (let i = 0; i < 8; i++) { const m = buildCart(); scene.add(m); VEND.push({ m, side: i % 2 ? 1 : -1, off: 4.9 + Math.random() * .9, z: -420 + i * 105, wx: 1e9, wz: 1e9 }); }
+for (let i = 0; i < 3; i++) { const m = buildCart(); scene.add(m); VEND.push({ m, side: i % 2 ? 1 : -1, off: 4.9 + Math.random() * .9, z: -420 + i * 280, wx: 1e9, wz: 1e9 }); }
 {
-  const modes = ['cross', 'cross', 'cross', 'stand', 'stand', 'lie', 'lie'], cc = [0xf0ece4, 0xc9b79a, 0x2b2622, 0x9a6b45];
+  const modes = ['cross', 'stand', 'lie'], cc = [0xf0ece4, 0xc9b79a, 0x2b2622, 0x9a6b45];
   modes.forEach((mode, i) => {
     const m = buildCow(cc[i % cc.length]); scene.add(m);
     if (mode === 'lie') m.userData.legs.forEach(l => l.visible = false);
-    COWS.push({ m, mode, z: -420 + i * 120, off: mode === 'cross' ? Math.random() * 12 - 6 : (Math.random() - .5) * 5, dir: Math.random() < .5 ? 1 : -1, ph: Math.random() * 6, yaw0: (Math.random() - .5) * 1.2, wx: 1e9, wz: 1e9 });
+    COWS.push({ m, mode, z: -420 + i * 280, off: mode === 'cross' ? Math.random() * 12 - 6 : (Math.random() - .5) * 5, dir: Math.random() < .5 ? 1 : -1, ph: Math.random() * 6, yaw0: (Math.random() - .5) * 1.2, wx: 1e9, wz: 1e9 });
   });
   for (let i = 0; i < 6; i++) {
-    const kind = i < 4 ? 'sit' : 'wave', m = buildHuman([0xe67e22, 0x16a085, 0xc0392b, 0x8e44ad, 0xf39c12, 0x2980b9][i]); scene.add(m);
+    const kind = i < 1 ? 'sit' : 'wave', m = buildHuman([0xe67e22, 0x16a085, 0xc0392b, 0x8e44ad, 0xf39c12, 0x2980b9][i]); scene.add(m);
     if (kind === 'sit') { m.userData.legs.forEach(l => l.rotation.x = -1.45); m.userData.arms.forEach(a => a.rotation.x = -.9); }
     else m.userData.arms.forEach(a => a.rotation.x = -2.9);
-    SIT.push({ m, kind, z: -420 + i * 140 + 30, off: (Math.random() - .5) * 6, yaw: Math.random() * 6.28, ph: Math.random() * 6, wx: 1e9, wz: 1e9 });
+    SIT.push({ m, kind, z: -420 + i * 400 + 30, off: (Math.random() - .5) * 6, yaw: Math.random() * 6.28, ph: Math.random() * 6, wx: 1e9, wz: 1e9 });
   }
-  for (let i = 0; i < 3; i++) { const side = i % 2 ? 1 : -1, m = buildCop(side); scene.add(m); COPS.push({ m, side, z: -420 + i * 280 + 100, fined: false, wx: 1e9, wz: 1e9 }); }
+  for (let i = 0; i < 2; i++) { const side = i % 2 ? 1 : -1, m = buildCop(side); scene.add(m); COPS.push({ m, side, z: -420 + i * 400 + 100, fined: false, wx: 1e9, wz: 1e9 }); }
 }
 const wrapZ = z => z - P.z > 420 ? z - 840 : (z - P.z < -420 ? z + 840 : z);
 let toastT;
@@ -627,7 +636,7 @@ function setAtm(i) {
   trafficLights.hm.emissiveIntensity = (atm === 5 || atm === 3 || atm === 4) ? 3 : .3;
   trafficLights.tm.emissiveIntensity = (atm === 5 || atm === 3) ? 1.5 : .6;
   if (a.lights) setLights(true);
-  updateEnv(); $('bAtm').textContent = 'N  World: ' + a.n;
+  clouds.forEach(c => c.material.opacity = atm === 5 ? .08 : (atm >= 2 && atm <= 4 ? .8 : .55)); updateEnv(); $('bAtm').textContent = 'N  World: ' + a.n;
 }
 
 /* ============ player state ============ */
@@ -652,6 +661,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') resetRoad();
   if (e.code === 'KeyQ') setAuto(!auto);
   if (e.code === 'KeyX') sndOn = !sndOn;
+  if (e.code === 'KeyB') setMusic((musicMode + 1) % 3);
   if (e.code === 'KeyC') setCam(camMode + 1);
   if (e.code === 'KeyM') setMap(!mapOn);
   if (e.code === 'KeyH') horn();
@@ -691,7 +701,7 @@ document.querySelectorAll('[data-drive-action]').forEach(button => {
     const action = button.dataset.driveAction;
     if (action === 'horn') horn();
     if (action === 'reset') resetRoad();
-    if (action === 'sound') sndOn = !sndOn;
+    if (action === 'sound') setMusic((musicMode + 1) % 3);
   });
 });
 
@@ -735,15 +745,61 @@ function horn() {
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
 /* engine sound */
-let ac, osc, gainN, sndOn = true;
+let ac, osc, gainN, sndOn = false; // engine hum off by default (X toggles)
 function startAudio() {
   if (ac) return;
   try {
     ac = new (window.AudioContext || window.webkitAudioContext)(); osc = ac.createOscillator(); osc.type = 'sawtooth';
     const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
-    gainN = ac.createGain(); gainN.gain.value = 0; osc.connect(f); f.connect(gainN); gainN.connect(ac.destination); osc.start();
+    gainN = ac.createGain(); gainN.gain.value = 0; osc.connect(f); f.connect(gainN); gainN.connect(ac.destination); osc.start(); startMusic();
   } catch (e) { ac = null; }
 }
+
+/* ============ music: Rock / Chill (generated, no files) ============ */
+let musicMode = 1, mBus, mDist, mNoise, mNext = 0, mStep = 0, lead = 6;
+const MN = ['Off', 'Rock', 'Chill'], mf = n => 440 * Math.pow(2, (n - 69) / 12), ROOT = [40, 36, 43, 38], MINP = [0, 3, 5, 7, 10];
+function tone(type, f, t, d, v, dest, det) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; if (det) o.detune.value = det;
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(dest); o.start(t); o.stop(t + d + .05); }
+function noiseHit(t, d, v, hp, dest) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = mNoise; f.type = 'highpass'; f.frequency.value = hp;
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(f); f.connect(g); g.connect(dest); s.start(t); s.stop(t + d + .02); }
+function kick(t, v) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .14);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .28); o.connect(g); g.connect(mBus); o.start(t); o.stop(t + .3); }
+function startMusic() {
+  if (!ac || mBus) return;
+  mBus = ac.createGain(); mBus.gain.value = musicMode ? .5 : 0; const comp = ac.createDynamicsCompressor(); mBus.connect(comp); comp.connect(ac.destination);
+  mNoise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = mNoise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  mDist = ac.createWaveShaper(); const cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) cv[i] = Math.tanh((i / 512 - 1) * 6); mDist.curve = cv; mDist.oversample = '4x';
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; const gg = ac.createGain(); gg.gain.value = .2; mDist.connect(lp); lp.connect(gg); gg.connect(mBus);
+  mNext = ac.currentTime + .15; setInterval(musicTick, 40);
+}
+function musicTick() {
+  if (!ac || !mBus) return; if (!musicMode) { mNext = ac.currentTime + .1; return; }
+  const len = musicMode === 1 ? 60 / 132 / 4 : 60 / 84 / 4;
+  while (mNext < ac.currentTime + .2) { (musicMode === 1 ? rockStep : chillStep)(mStep++, mNext); mNext += len; }
+}
+function rockStep(i, t) {
+  const k = i % 16, bar = Math.floor(i / 16) % 4, r = ROOT[bar];
+  if ([0, 6, 8, 10].includes(k) || (k === 14 && bar === 3)) kick(t, .9);
+  if (k === 4 || k === 12) { noiseHit(t, .16, .5, 1800, mBus); tone('triangle', 190, t, .1, .35, mBus); }
+  if (k % 2 === 0) noiseHit(t, .04, .15, 7000, mBus);
+  if (k === 0) noiseHit(t, .5, .2, 5000, mBus);
+  if (k % 2 === 0 || k === 15) { const d = (k === 0 || k === 8) ? .32 : .11;
+    [0, 7, 12].forEach(iv => { tone('sawtooth', mf(r + 12 + iv), t, d, .5, mDist, -6); tone('sawtooth', mf(r + 12 + iv), t, d, .5, mDist, 6); });
+    tone('sawtooth', mf(r), t, d + .05, .3, mBus); }
+  if ((bar >= 2 && k % 4 === 2) || (bar === 3 && k >= 12)) { lead = clamp(lead + [-2, -1, 1, 2][Math.floor(Math.random() * 4)], 0, 14); tone('square', mf(64 + Math.floor(lead / 5) * 12 + MINP[lead % 5]), t, .2, .2, mDist); }
+}
+function chillStep(i, t) {
+  const k = i % 16, bar = Math.floor(i / 16) % 4, r = [48, 45, 41, 43][bar];
+  if (k === 0 || k === 10) kick(t, .45);
+  if (k === 8) noiseHit(t, .1, .2, 2500, mBus);
+  if (k % 2 === 0) noiseHit(t, .03, .06, 8000, mBus);
+  if (k === 0) [0, 7, 14].forEach(iv => tone('triangle', mf(r + 12 + iv), t, 2.6, .1, mBus));
+  if (k % 8 === 0) tone('sine', mf(r - 12), t, .9, .4, mBus);
+  if (k % 2 === 0 && Math.random() < .55) tone('triangle', mf(72 + [0, 2, 4, 7, 9][Math.floor(Math.random() * 5)] + (Math.random() < .3 ? 12 : 0)), t, .5, .13, mBus);
+}
+function setMusic(m) { musicMode = m; mStep = 0; if (mBus) mBus.gain.setTargetAtTime(m ? .5 : 0, ac.currentTime, .05); $('bMus').textContent = 'B  Music: ' + MN[m]; $('bMus').classList.toggle('on', !!m); }
+$('bMus').onclick = e => { setMusic((musicMode + 1) % 3); e.target.blur(); };
+addEventListener('pointerdown', startAudio);
 
 /* ============ simulation ============ */
 const camPos = new THREE.Vector3(); let camYaw = 0, camInit = false, hitCool = 0, fovS = 62, tClock = 0;
@@ -904,7 +960,7 @@ function step(dt) {
 }
 
 /* ============ boot ============ */
-setAtm(0); setVeh(0); setAuto(false); setCam(0); setMap(false);
+setAtm(0); setVeh(0); setAuto(false); setCam(0); setMap(false); setMusic(1);
 let last = performance.now();
 function frame(t) {
   requestAnimationFrame(frame);
